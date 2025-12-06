@@ -1,0 +1,339 @@
+import React, { useState, useEffect } from 'react';
+import { Copy, RefreshCw, Check, BookOpen, Code, PenTool, TrendingUp, GraduationCap, Settings } from 'lucide-react';
+
+/**
+ * ==============================================================================
+ * 1. 实例库 (TEMPLATES DATA)
+ * 这里是核心数据区。你想扩充任何新场景，只需要复制一个对象，修改内容即可。
+ * ==============================================================================
+ */
+const TEMPLATES = {
+  coding: {
+    id: 'coding',
+    name: '代码开发专家',
+    icon: Code,
+    color: 'bg-blue-100 text-blue-600',
+    description: '生成高质量、带注释、高性能的代码解决方案。',
+    defaults: {
+      role: '你是一位拥有15年经验的Google高级全栈工程师，精通Python后端优化与React前端架构。你崇尚"Clean Code"原则，不仅能写出能跑的代码，更能写出优雅、可维护的代码。',
+      context: '我正在开发一个电商网站的秒杀系统，目前在使用 Redis 处理高并发库存扣减时遇到了数据不一致的问题（超卖）。',
+      goal: '请帮我设计一个基于 Redis Lua 脚本的原子性库存扣减方案，并分析潜在的性能瓶颈。',
+      steps: '1. 分析问题产生的根源（Race Condition）；\n2. 提供核心 Lua 脚本代码；\n3. 展示 Python 调用该脚本的示例；\n4. 解释为什么这种方法能保证原子性；\n5. 给出Redis集群模式下的注意事项。',
+      constraints: '代码必须包含详细注释；使用 Python 3.10+ 类型提示；尽量减少网络往返次数（RTT）；避免使用复杂的第三方重型库。',
+      style: '专业、严谨、直接。代码块使用 Markdown 格式。',
+      example: '输入：库存100，并发请求105。输出：成功扣减100，失败5，且数据库最终库存为0，不能为负数。'
+    }
+  },
+  marketing: {
+    id: 'marketing',
+    name: '爆款文案写手',
+    icon: PenTool,
+    color: 'bg-purple-100 text-purple-600',
+    description: '撰写吸引眼球、高转化率的小红书或广告文案。',
+    defaults: {
+      role: '你是一位深谙消费者心理学的顶级文案撰稿人，擅长小红书爆款逻辑。你懂得如何利用"痛点"、"情绪价值"和"紧迫感"来驱动用户行动。',
+      context: '我在推广一款主打"依古法制作"的无糖黑芝麻丸，目标用户是经常熬夜、有脱发焦虑的年轻职场女性。',
+      goal: '写一篇小红书种草文案，目的是让用户觉得"这不仅仅是零食，更是对自己身体的投资"，引导她们点击主页链接购买。',
+      steps: '1. 标题：给出5个带有Emoji、极具吸引力的标题（包含数字、悬念）；\n2. 开头：用"熬夜党"的共鸣场景切入；\n3. 中段：介绍产品古法工艺（九蒸九晒）和无糖健康卖点；\n4. 结尾：强力号召（CTA），引导评论区互动。',
+      constraints: '语气要像闺蜜聊天一样亲切；多使用Emoji；全文不超过400字；关键卖点要加粗；避免像硬广一样生硬。',
+      style: '活泼、种草风、情感共鸣、真诚。',
+      example: '标题示例：😭熬夜掉发这事儿，除了植发真的没救了吗？（亲测有效！）'
+    }
+  },
+  business: {
+    id: 'business',
+    name: '商业分析师',
+    icon: TrendingUp,
+    color: 'bg-green-100 text-green-600',
+    description: '进行SWOT分析、市场调研或商业计划书撰写。',
+    defaults: {
+      role: '你是一位麦肯锡前资深咨询顾问，擅长战略规划与市场洞察。你习惯使用结构化思维（MECE原则）来拆解复杂的商业问题。',
+      context: '一家传统的线下连锁咖啡店想要转型做数字化会员体系，但不知道如何提升复购率。',
+      goal: '请利用 SWOT 模型分析该转型计划，并提出 3 个具体的数字化增长策略。',
+      steps: '1. 构建 SWOT 矩阵（优势、劣势、机会、威胁）；\n2. 针对"机会"，提出基于数据的用户分层策略；\n3. 针对"劣势"，提出如何通过数字化工具弥补线下服务的不足；\n4. 总结并给出优先级建议。',
+      constraints: '分析要有数据支撑（或逻辑推演）；策略必须可落地（Actionable）；避免空洞的商业术语堆砌。',
+      style: '客观、逻辑性强、专业商务风。输出为结构清晰的报告格式。',
+      example: '策略举例：利用“咖啡钱包”预付制锁定用户未来的消费频次。'
+    }
+  },
+  academic: {
+    id: 'academic',
+    name: '学术润色导师',
+    icon: GraduationCap,
+    color: 'bg-orange-100 text-orange-600',
+    description: '论文润色、逻辑梳理、降重与格式调整。',
+    defaults: {
+      role: '你是一位顶刊审稿人，母语为英语，精通学术写作规范。你擅长提升论文的逻辑流畅度（Coherence）和词汇丰富度（Lexical Resource）。',
+      context: '我写了一篇关于“深度学习在医学影像分析中的应用”的论文摘要，但感觉Chinglish（中式英语）味道太重，且逻辑不够连贯。',
+      goal: '请润色我的摘要，使其符合 IEEE Transactions 的发表标准。',
+      steps: '1. 逐句分析原句的问题；\n2. 给出润色后的版本；\n3. 解释修改原因（如：为什么换这个词更学术）；\n4. 检查是否包含背景、方法、结果、结论四要素。',
+      constraints: '保留原意，不要过度发散；使用被动语态增强客观性；替换掉简单的词汇（如 use -> utilize/leverage）。',
+      style: '正式、学术、精炼。',
+      example: '原句：We used AI to find cancer. -> 润色：We leveraged a deep learning framework to detect malignant tumors.'
+    }
+  }
+};
+
+const PromptBuilder = () => {
+  const [activeTemplate, setActiveTemplate] = useState('coding');
+  const [formData, setFormData] = useState(TEMPLATES['coding'].defaults);
+  const [copied, setCopied] = useState(false);
+
+  // 当切换模版时，自动填充该模版的默认值
+  const handleTemplateChange = (templateId) => {
+    setActiveTemplate(templateId);
+    setFormData(TEMPLATES[templateId].defaults);
+    setCopied(false);
+  };
+
+  const handleInputChange = (field, value) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  // 生成最终的 Prompt 逻辑
+  const generateFinalPrompt = () => {
+    return `# Role (角色设定)
+${formData.role}
+
+# Context (任务背景)
+${formData.context}
+
+# Objective (核心目标)
+${formData.goal}
+
+# Methodology & Steps (执行步骤)
+${formData.steps}
+
+# Constraints (约束条件)
+${formData.constraints}
+
+# Output Style (输出风格)
+${formData.style}
+
+# Example (少样本提示)
+${formData.example}
+
+---
+Please strictly follow the instructions above to generate the response.`;
+  };
+
+  const copyToClipboard = () => {
+    const text = generateFinalPrompt();
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const activeTmplData = TEMPLATES[activeTemplate];
+
+  return (
+    <div className="min-h-screen bg-gray-50 text-slate-800 font-sans selection:bg-indigo-100 selection:text-indigo-700">
+      
+      {/* 顶部导航 */}
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-indigo-600 rounded-lg">
+              <Settings className="w-6 h-6 text-white" />
+            </div>
+            <h1 className="text-xl font-bold text-gray-900 tracking-tight">AI 指令构建师 <span className="text-indigo-600 text-sm font-medium px-2 py-0.5 bg-indigo-50 rounded-full ml-2">Pro</span></h1>
+          </div>
+          <div className="text-sm text-gray-500 hidden sm:block">
+            选择场景 → 填入细节 → 生成完美 Prompt
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        {/* 1. 场景选择器 */}
+        <div className="mb-8">
+          <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">第一步：选择任务场景（加载预设模版）</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {Object.values(TEMPLATES).map((tmpl) => {
+              const Icon = tmpl.icon;
+              const isActive = activeTemplate === tmpl.id;
+              return (
+                <button
+                  key={tmpl.id}
+                  onClick={() => handleTemplateChange(tmpl.id)}
+                  className={`relative group p-4 rounded-xl border-2 text-left transition-all duration-200 ease-in-out
+                    ${isActive 
+                      ? 'border-indigo-600 bg-white shadow-md ring-1 ring-indigo-600' 
+                      : 'border-white bg-white hover:border-indigo-200 hover:bg-gray-50 shadow-sm'
+                    }`}
+                >
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center mb-3 ${tmpl.color}`}>
+                    <Icon className="w-6 h-6" />
+                  </div>
+                  <div className="font-bold text-gray-900">{tmpl.name}</div>
+                  <div className="text-xs text-gray-500 mt-1 leading-snug">{tmpl.description}</div>
+                  {isActive && (
+                    <div className="absolute top-3 right-3 text-indigo-600">
+                      <Check className="w-5 h-5" />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 主体分栏内容 */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+          
+          {/* 左侧：输入表单 */}
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="p-6 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+              <h3 className="font-bold text-gray-800 flex items-center gap-2">
+                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-gray-900 text-white text-xs">2</span>
+                定义细节
+              </h3>
+              <button 
+                onClick={() => setFormData(TEMPLATES[activeTemplate].defaults)}
+                className="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1 hover:underline"
+              >
+                <RefreshCw className="w-3 h-3" /> 重置为默认范例
+              </button>
+            </div>
+            
+            <div className="p-6 space-y-6">
+              
+              <InputField 
+                label="Role (角色设定)" 
+                desc="你想让 AI 扮演谁？包含职业、经验年限、擅长领域。"
+                value={formData.role} 
+                onChange={(v) => handleInputChange('role', v)}
+                rows={3}
+              />
+
+              <InputField 
+                label="Context (背景信息)" 
+                desc="目前的情况是什么？遇到了什么困难？提供必要的上下文。"
+                value={formData.context} 
+                onChange={(v) => handleInputChange('context', v)}
+                rows={3}
+              />
+
+              <InputField 
+                label="Goal (核心目标)" 
+                desc="你希望最终得到什么结果？要具体、可衡量。"
+                value={formData.goal} 
+                onChange={(v) => handleInputChange('goal', v)}
+                rows={2}
+              />
+
+              <InputField 
+                label="Steps / Method (方法与步骤)" 
+                desc="强制 AI 按照你指定的逻辑思考 (Chain of Thought)。"
+                value={formData.steps} 
+                onChange={(v) => handleInputChange('steps', v)}
+                rows={4}
+              />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <InputField 
+                  label="Constraints (约束条件)" 
+                  desc="字数限制、必须用的工具、禁止出现的内容。"
+                  value={formData.constraints} 
+                  onChange={(v) => handleInputChange('constraints', v)}
+                  rows={3}
+                />
+                <InputField 
+                  label="Style / Format (输出风格)" 
+                  desc="Markdown 表格？代码块？口语化？正式公文？"
+                  value={formData.style} 
+                  onChange={(v) => handleInputChange('style', v)}
+                  rows={3}
+                />
+              </div>
+
+              <InputField 
+                label="Example (少样本提示 - Optional)" 
+                desc="给 AI 一个理想的输入输出对 (Few-Shot Prompting)，效果提升显著。"
+                value={formData.example} 
+                onChange={(v) => handleInputChange('example', v)}
+                rows={2}
+                isOptional
+              />
+
+            </div>
+          </div>
+
+          {/* 右侧：实时预览 */}
+          <div className="lg:sticky lg:top-24 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-gray-800 flex items-center gap-2">
+                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs">3</span>
+                生成的超级指令 (Mega Prompt)
+              </h3>
+              <span className="text-xs text-gray-400">实时更新中...</span>
+            </div>
+
+            <div className="bg-slate-900 rounded-2xl shadow-xl overflow-hidden border border-slate-700 flex flex-col h-[calc(100vh-200px)] min-h-[600px]">
+              {/* 代码块头部工具栏 */}
+              <div className="bg-slate-800 px-4 py-3 flex items-center justify-between border-b border-slate-700">
+                <div className="flex space-x-2">
+                  <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                  <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                  <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                </div>
+                <button
+                  onClick={copyToClipboard}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all
+                    ${copied 
+                      ? 'bg-green-500/20 text-green-400' 
+                      : 'bg-indigo-500 text-white hover:bg-indigo-600 hover:shadow-lg hover:shadow-indigo-500/30'
+                    }`}
+                >
+                  {copied ? <><Check className="w-4 h-4" /> 已复制</> : <><Copy className="w-4 h-4" /> 复制指令</>}
+                </button>
+              </div>
+
+              {/* 代码展示区 */}
+              <div className="flex-1 overflow-auto p-6 font-mono text-sm leading-relaxed text-gray-300">
+                <pre className="whitespace-pre-wrap font-mono">
+                  {/* 这里手动根据 markdown 语法进行简单的着色模拟 */}
+                  {generateFinalPrompt().split('\n').map((line, i) => {
+                    if (line.startsWith('# ')) {
+                      return <div key={i} className="text-indigo-400 font-bold text-base mt-4 mb-2">{line}</div>
+                    }
+                    if (line.startsWith('---')) {
+                      return <div key={i} className="text-gray-600 my-4">{line}</div>
+                    }
+                    return <div key={i}>{line}</div>
+                  })}
+                </pre>
+              </div>
+              
+              <div className="bg-slate-800 p-3 text-center text-xs text-slate-500 border-t border-slate-700">
+                将此内容发送给 ChatGPT, Claude, 或 Gemini 即可获得最佳效果
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  );
+};
+
+// 辅助组件：输入框封装
+const InputField = ({ label, desc, value, onChange, rows, isOptional }) => (
+  <div className="group">
+    <label className="block text-sm font-semibold text-gray-900 mb-1">
+      {label}
+      {isOptional && <span className="text-gray-400 font-normal ml-2">(选填)</span>}
+    </label>
+    <p className="text-xs text-gray-500 mb-2">{desc}</p>
+    <textarea
+      className="w-full px-4 py-3 rounded-lg bg-gray-50 border-gray-200 border text-gray-800 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all outline-none resize-none group-hover:bg-white group-hover:border-gray-300"
+      rows={rows}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder="在此输入..."
+    />
+  </div>
+);
+
+export default PromptBuilder;
